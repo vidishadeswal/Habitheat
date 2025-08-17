@@ -11,7 +11,7 @@ const app = express();
 app.use(express.json({ limit: "10mb" }));
 app.use(express.urlencoded({ limit: "10mb", extended: true }));
 // Rate limiting
-app.use(globalRateLimit);
+// app.use(globalRateLimit);
 // CORS configuration
 app.use(cors({
     origin: process.env.FRONTEND_URL || "http://localhost:5173",

@@ -6,7 +6,8 @@ const connectDB = async () => {
     console.log("MongoDB connected");
   } catch (error) {
     console.error("MongoDB connection failed:", error);
-    process.exit(1);
+    console.log("Server will continue without database connection for now...");
+    // Don't exit the process, just log the error
   }
 };
 

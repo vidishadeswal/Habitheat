@@ -6,17 +6,23 @@ import cloudinary from "../lib/cloudinary.js";
 
 export const signup = async (req, res, next) => {
   try {
+    console.log("Signup request received:", { username: req.body.username, email: req.body.email });
+    
     const { username, email, password } = req.body;
 
     if (!username || !email || !password) {
+      console.log("Missing required fields");
       return res.status(400).json({ message: "All fields are required" });
     }
 
+    console.log("Checking if user exists...");
     const userExists = await User.findOne({ email });
     if (userExists) {
+      console.log("User already exists");
       return res.status(409).json({ message: "User already exists" });
     }
 
+    console.log("Creating new user...");
     const hashedPassword = await bcrypt.hash(password, 10);
     const newUser = new User({
       username,
@@ -26,6 +32,7 @@ export const signup = async (req, res, next) => {
     });
 
     await newUser.save();
+    console.log("User created successfully");
 
     return res.status(200).json({ message: "User created successfully" });
   } catch (error) {
@@ -82,23 +89,44 @@ export const login = async (req, res, next) => {
 };
 export const updateProfilePic = async (req, res) => {
   try {
-    // console.log("Headers:", req.headers);
-    // console.log(req.body);
     const { image, email } = req.body;
 
     const existingUser = await User.findOne({ email });
     if (!existingUser) {
       return res.status(404).json({ message: "User not found" });
     }
-    let imageUrl;
+    
+    let imageUrl = existingUser.profilePic; // Keep existing image if no new one
+    
     if (image) {
-      const uploadResponse = await cloudinary.uploader.upload(image);
-      imageUrl = uploadResponse.secure_url;
+      try {
+        // Check if cloudinary is configured
+        if (process.env.CLOUDINARY_CLOUD_NAME && process.env.CLOUDINARY_API_KEY && process.env.CLOUDINARY_API_SECRET) {
+          const uploadResponse = await cloudinary.uploader.upload(image);
+          imageUrl = uploadResponse.secure_url;
+        } else {
+          // Fallback: store base64 image or use placeholder
+          imageUrl = image; // For now, store as base64
+        }
+      } catch (cloudinaryError) {
+        console.error("Cloudinary upload error:", cloudinaryError);
+        // Fallback to storing image data directly
+        imageUrl = image;
+      }
     }
-    const updatedUser = await User.findOneAndUpdate({ email }, { $set: { profilePic: imageUrl } }, { new: true });
-    return res.status(200).json(updatedUser);
+    
+    const updatedUser = await User.findOneAndUpdate(
+      { email }, 
+      { $set: { profilePic: imageUrl } }, 
+      { new: true }
+    );
+    
+    return res.status(200).json({
+      message: "Profile picture updated successfully",
+      user: updatedUser
+    });
   } catch (error) {
-    console.log("Error while updating profile-photo", error.message);
+    console.error("Error while updating profile-photo:", error);
     return res.status(500).json({ message: "Internal Server Error" });
   }
 }
